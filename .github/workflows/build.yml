@@ -1,0 +1,60 @@
+name: Build Farabi HR app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: |
+          flutter create --platforms=android --org com.farabi --project-name farabi_hr .
+          rm -rf test
+
+      - name: App name and icon
+        run: |
+          cp -r branding/android/* android/app/src/main/res/
+          sed -i 's/android:label="farabi_hr"/android:label="Farabi HR"/' android/app/src/main/AndroidManifest.xml
+
+      - run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk farabi-hr.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: farabi-hr-apk
+          path: farabi-hr.apk
+
+      - name: Publish download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Farabi HR · build ${{ github.run_number }}
+          body: Install farabi-hr.apk on an Android phone to test the Cream redesign.
+          files: farabi-hr.apk
+          make_latest: true
